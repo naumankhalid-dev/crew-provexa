@@ -129,7 +129,7 @@ class InterviewSystem:
             skill_assessments = [
                 SkillAssessment(
                     skill_name=s.get("skill_name", ""),
-                    percentage=s.get("percentage", 0),
+                    percentage=float(s.get("percentage", 0)),
                     strength_level=s.get("proficiency_level", "beginner"),
                     evidence=s.get("evidence", [])
                 )
@@ -138,10 +138,10 @@ class InterviewSystem:
             
             # Extract strong and weak areas
             strong_areas = evaluation_result.get("strong_areas", [])
-            weak_areas = evaluation_result.get("weak_areas", [])
+            weak_areas   = evaluation_result.get("weak_areas", [])
             
-            strengths = [area.get("area", "") for area in strong_areas]
-            weaknesses = [area.get("area", "") for area in weak_areas]
+            strengths        = [area.get("area", "") for area in strong_areas]
+            weaknesses       = [area.get("area", "") for area in weak_areas]
             improvement_areas = evaluation_result.get("borderline_areas", [])
             
             analysis = StrengthWeaknessAnalysis(
@@ -157,11 +157,32 @@ class InterviewSystem:
             interview_summary = self._generate_interview_summary(
                 evaluation_result, profile_context
             )
+
+            # ── AI-assessed level (drives job matching, not experience years) ──
+            # The evaluation crew should return "domain_readiness" as one of:
+            # "fresher", "junior", "mid", "senior"
+            raw_readiness = evaluation_result.get("domain_readiness", "junior").lower()
+            level_map = {
+                "not_ready": "fresher", "needs_improvement": "fresher",
+                "beginner": "fresher",
+                "junior": "junior", "entry": "junior",
+                "mid": "mid", "intermediate": "mid",
+                "senior": "senior", "expert": "senior", "advanced": "senior",
+            }
+            assessed_level = level_map.get(raw_readiness, "junior")
+
+            # Role match: how well the candidate fits their desired role (0–100)
+            overall_score = float(evaluation_result.get("overall_domain_score", 50))
+            role_match_percentage = float(
+                evaluation_result.get("role_match_percentage", overall_score)
+            )
             
             return InterviewResult(
                 candidate_name=profile_context.get("name", "Unknown"),
-                target_role=profile_context.get("primary_domain", "Unknown"),
-                overall_score=evaluation_result.get("overall_domain_score", 50),
+                target_role=profile_context.get("primary_domain", profile_context.get("target_role", "Unknown")),
+                overall_score=overall_score,
+                assessed_level=assessed_level,
+                role_match_percentage=role_match_percentage,
                 skill_assessments=skill_assessments,
                 analysis=analysis,
                 course_recommendations=course_recommendations,
@@ -173,6 +194,8 @@ class InterviewSystem:
                 candidate_name=profile_context.get("name", "Unknown"),
                 target_role=profile_context.get("primary_domain", "Unknown"),
                 overall_score=50.0,
+                assessed_level="junior",
+                role_match_percentage=50.0,
                 skill_assessments=[],
                 analysis=StrengthWeaknessAnalysis(),
                 course_recommendations=[],

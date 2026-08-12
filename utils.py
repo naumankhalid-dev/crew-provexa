@@ -79,25 +79,49 @@ def parse_crew_result(result: Any, fallback: Any = None) -> Any:
 
 def get_default_llm(temperature: float = 0.7):
     """
-    Returns an LLM instance. Uses NVIDIA NIM if key is available (high rate limit),
-    otherwise falls back to Gemini.
+    Returns a crewai.LLM instance.
+
+    Priority: Gemini (primary) → Groq (fallback)
+    Both are wrapped in crewai.LLM so CrewAI Agent(llm=...) accepts them.
+
+    Why crewai.LLM instead of ChatOpenAI?
+    CrewAI v1.x Agent() only accepts crewai.LLM objects or a model-name string
+    for the `llm` parameter — raw langchain ChatOpenAI objects are rejected.
+    crewai.LLM wraps any OpenAI-compatible endpoint via its `base_url` param.
     """
+    from crewai import LLM
     from config import settings
 
-    if getattr(settings, "NVIDIA_API_KEY", None):
-        from langchain_openai import ChatOpenAI
-        return ChatOpenAI(
-            base_url=settings.NVIDIA_BASE_URL,
-            model=settings.NVIDIA_MODEL,
-            api_key=settings.NVIDIA_API_KEY,
-            temperature=temperature
+    # ── Primary: Gemini ──────────────────────────────────────────────────────
+    gemini_key = getattr(settings, "GEMINI_API_KEY", None)
+    if gemini_key:
+        model_name = (
+            settings.GEMINI_MODEL
+            if settings.GEMINI_MODEL.startswith("gemini/")
+            else f"gemini/{settings.GEMINI_MODEL}"
         )
-    else:
-        from crewai import LLM
-        model_name = settings.GEMINI_MODEL if settings.GEMINI_MODEL.startswith("gemini/") else f"gemini/{settings.GEMINI_MODEL}"
-        return LLM(
-            model=model_name,
-            api_key=settings.GEMINI_API_KEY,
-            temperature=temperature
-        )
+        try:
+            return LLM(
+                model=model_name,
+                api_key=gemini_key,
+                temperature=temperature
+            )
+        except Exception as e:
+            print(f"[LLM] Gemini init failed ({e}), trying Groq fallback...")
 
+    # ── Fallback: Groq ───────────────────────────────────────────────────────
+    groq_key = getattr(settings, "GROQ_API_KEY", None)
+    if groq_key:
+        try:
+            return LLM(
+                model=f"groq/{settings.GROQ_MODEL}",
+                api_key=groq_key,
+                temperature=temperature
+            )
+        except Exception as e:
+            print(f"[LLM] Groq init also failed ({e}).")
+
+    raise RuntimeError(
+        "No LLM provider is configured. "
+        "Set GEMINI_API_KEY or GROQ_API_KEY in your .env file."
+    )

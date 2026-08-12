@@ -6,9 +6,9 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str
     GEMINI_MODEL: str = "gemini-flash-latest"
 
-    NVIDIA_API_KEY: Optional[str] = None
-    NVIDIA_MODEL: str = "meta/llama-3.1-70b-instruct"
-    NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
+    GROQ_API_KEY: Optional[str] = None
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
 
     GITHUB_TOKEN: Optional[str] = None
     JOB_API_KEY: Optional[str] = None
