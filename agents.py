@@ -7,9 +7,10 @@ from typing import List, Dict, Any
 class InterviewAgents:
     def __init__(self):
         self.llm = ChatOpenAI(
-            model=settings.OPENAI_MODEL,
+            base_url=settings.NVIDIA_BASE_URL,
+            model=settings.NVIDIA_MODEL,
             temperature=0.7,
-            api_key=settings.OPENAI_API_KEY
+            api_key=settings.NVIDIA_API_KEY
         )
         
     def get_profile_analyzer(self) -> Agent:
