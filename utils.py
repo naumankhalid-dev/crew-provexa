@@ -77,6 +77,22 @@ def parse_crew_result(result: Any, fallback: Any = None) -> Any:
     return fallback
 
 
+# ── Patch LiteLLM to strip unsupported properties (e.g. cache_breakpoint) ──
+import litellm
+litellm.drop_params = True
+
+_original_litellm_completion = litellm.completion
+
+def _patched_litellm_completion(*args, **kwargs):
+    if "messages" in kwargs and isinstance(kwargs["messages"], list):
+        for msg in kwargs["messages"]:
+            if isinstance(msg, dict):
+                msg.pop("cache_breakpoint", None)
+    return _original_litellm_completion(*args, **kwargs)
+
+litellm.completion = _patched_litellm_completion
+
+
 def get_default_llm(temperature: float = 0.7):
     """
     Returns a crewai.LLM instance.
@@ -94,7 +110,7 @@ def get_default_llm(temperature: float = 0.7):
 
     # ── Primary: Gemini ──────────────────────────────────────────────────────
     gemini_key = getattr(settings, "GEMINI_API_KEY", None)
-    if gemini_key:
+    if gemini_key and not gemini_key.startswith("AQ."):
         model_name = (
             settings.GEMINI_MODEL
             if settings.GEMINI_MODEL.startswith("gemini/")
@@ -125,3 +141,4 @@ def get_default_llm(temperature: float = 0.7):
         "No LLM provider is configured. "
         "Set GEMINI_API_KEY or GROQ_API_KEY in your .env file."
     )
+

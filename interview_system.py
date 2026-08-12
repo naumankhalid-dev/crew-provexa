@@ -1,8 +1,10 @@
 from profile_analysis_crew import ProfileAnalysisCrew
 from interview_crew import InterviewCrew
+from course_crew import CourseGeneratorCrew
 from models import (
     CandidateProfile, InterviewQuestion, InterviewResponse, 
-    SkillAssessment, StrengthWeaknessAnalysis, CourseRecommendation, InterviewResult
+    SkillAssessment, StrengthWeaknessAnalysis, CourseRecommendation, InterviewResult,
+    DetailedCourse, ResumeOptimizationResult
 )
 from profile_analyzer import ProfileAnalyzer
 from typing import List, Dict
@@ -13,6 +15,7 @@ class InterviewSystem:
     def __init__(self):
         self.profile_analysis_crew = ProfileAnalysisCrew()
         self.interview_crew = InterviewCrew()
+        self.course_generator_crew = CourseGeneratorCrew()
         self.profile_analyzer = ProfileAnalyzer()
         
     async def prepare_candidate_profile(self, candidate: CandidateProfile) -> Dict:
@@ -30,21 +33,34 @@ class InterviewSystem:
         if candidate.github_url:
             github_data = self.profile_analyzer.analyze_github_profile(candidate.github_url)
         
+        # Analyze LinkedIn / Portfolio web profile if provided
+        web_profile_data = None
+        target_web_url = candidate.portfolio_url or candidate.linkedin_url
+        if target_web_url:
+            web_profile_data = self.profile_analyzer.analyze_web_profile(target_web_url)
+
         # Use ProfileAnalysisCrew to analyze the profile (async)
         profile_context = await self.profile_analysis_crew.analyze_profile(
             resume_text=resume_text,
             github_data=github_data,
             provided_skills=candidate.skills,
             experience_years=candidate.experience_years,
-            target_role=candidate.target_role
+            target_role=candidate.target_role,
+            linkedin_url=candidate.linkedin_url,
+            portfolio_url=candidate.portfolio_url,
+            web_profile_data=web_profile_data
         )
         
         # Add basic candidate info
         profile_context["name"] = candidate.name
         profile_context["email"] = candidate.email
         profile_context["additional_info"] = candidate.additional_info
+        profile_context["linkedin_url"] = candidate.linkedin_url
+        profile_context["portfolio_url"] = candidate.portfolio_url
+        profile_context["resume_text"] = resume_text
         
         return profile_context
+
     
     async def generate_interview_questions(self, profile_context: Dict, num_questions: int = 10) -> List[InterviewQuestion]:
         """Generate interview questions using InterviewCrew based on profile context"""
@@ -202,6 +218,32 @@ class InterviewSystem:
                 interview_summary=str(evaluation_result)
             )
     
+    async def generate_targeted_course(
+        self,
+        target_role: str,
+        current_score: float,
+        weaknesses: List[str],
+        improvement_areas: List[str] = None
+    ) -> DetailedCourse:
+        """Generate targeted crash course with Strategic Learning Director and Technical Course Creator"""
+        return await self.course_generator_crew.generate_targeted_course(
+            target_role=target_role,
+            current_score=current_score,
+            all_weaknesses=weaknesses,
+            improvement_areas=improvement_areas
+        )
+
+    async def optimize_resume(
+        self,
+        resume_text: str,
+        newly_learned_skills: List[str]
+    ) -> ResumeOptimizationResult:
+        """Optimize CV text with ATS Resume Optimizer agent"""
+        return await self.course_generator_crew.optimize_resume(
+            resume_text=resume_text,
+            newly_learned_skills=newly_learned_skills
+        )
+
     def _generate_course_recommendations(self, weak_areas: List[Dict], profile_context: Dict) -> List[CourseRecommendation]:
         """Generate course recommendations based on weak areas"""
         courses = []
@@ -222,7 +264,7 @@ class InterviewSystem:
         return courses
     
     def _generate_interview_summary(self, evaluation_result: Dict, profile_context: Dict) -> str:
-        """Generate a natural language interview summaryБ"""
+        """Generate a natural language interview summary"""
         domain = profile_context.get("primary_domain", "Software Engineering")
         score = evaluation_result.get("overall_domain_score", 50)
         readiness = evaluation_result.get("domain_readiness", "needs_improvement")
@@ -250,3 +292,4 @@ class InterviewSystem:
         summary += "Focus on addressing the identified weak areas through recommended courses."
         
         return summary
+

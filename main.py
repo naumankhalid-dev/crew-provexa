@@ -80,12 +80,14 @@ async def analyze_profile(
     target_role: str = Form(...),
     experience_years: float = Form(0.0),
     github_url: Optional[str] = Form(None),
+    linkedin_url: Optional[str] = Form(None),
+    portfolio_url: Optional[str] = Form(None),
     additional_info: Optional[str] = Form(None),
     resume: Optional[UploadFile] = None,
     skills: Optional[str] = Form(None)  # JSON string of skills array
 ):
     """
-    Analyze candidate profile (resume + GitHub) using ProfileAnalysisCrew.
+    Analyze candidate profile (resume + GitHub + LinkedIn + Portfolio) using ProfileAnalysisCrew.
     Returns domain classification, extracted skills, and comprehensive profile context.
     This is the first step before generating interview questions.
     """
@@ -109,10 +111,13 @@ async def analyze_profile(
             target_role=target_role,
             experience_years=experience_years,
             github_url=github_url,
+            linkedin_url=linkedin_url,
+            portfolio_url=portfolio_url,
             additional_info=additional_info,
             resume_text=resume_text,
             skills=skills_list
         )
+
         
         # Prepare profile using ProfileAnalysisCrew
         profile_context = await interview_system.prepare_candidate_profile(candidate)
@@ -510,6 +515,58 @@ async def complete_assessment(
                 ],
                 "career_path_suggestions": career_paths
             }
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v1/course/generate")
+async def generate_targeted_course(
+    target_role: str = Form(...),
+    current_score: float = Form(50.0),
+    weaknesses: Optional[str] = Form(None),
+    improvement_areas: Optional[str] = Form(None)
+):
+    """
+    Generate a targeted crash course using Strategic Learning Director & Technical Course Creator.
+    Selects 2-3 priority skills and produces detailed modules with code examples & validation exercises.
+    """
+    try:
+        weak_list = safe_parse_list(weaknesses)
+        imp_list = safe_parse_list(improvement_areas)
+        
+        course = await interview_system.generate_targeted_course(
+            target_role=target_role,
+            current_score=current_score,
+            weaknesses=weak_list,
+            improvement_areas=imp_list
+        )
+        return {
+            "status": "success",
+            "course": course.dict()
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v1/resume/inject-skills")
+async def inject_skills_into_resume(
+    resume_text: str = Form(...),
+    newly_learned_skills: str = Form(...)
+):
+    """
+    ATS Resume Optimizer endpoint:
+    Injects newly mastered course skills seamlessly into the candidate's existing resume text.
+    """
+    try:
+        skills_list = safe_parse_list(newly_learned_skills)
+        result = await interview_system.optimize_resume(
+            resume_text=resume_text,
+            newly_learned_skills=skills_list
+        )
+        return {
+            "status": "success",
+            "result": result.dict()
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
