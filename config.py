@@ -3,7 +3,10 @@ from typing import Optional
 
 
 class Settings(BaseSettings):
-    NVIDIA_API_KEY: str
+    GEMINI_API_KEY: str
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+
+    NVIDIA_API_KEY: Optional[str] = None
     NVIDIA_MODEL: str = "meta/llama-3.1-70b-instruct"
     NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
 

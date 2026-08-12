@@ -1,19 +1,19 @@
-from crewai import Agent, Task, Crew
-from langchain_openai import ChatOpenAI
+from crewai import Agent, Task, Crew, LLM
 from config import settings
 from typing import Dict, List, Any
 import json
+from utils import parse_crew_result
 
 
 class ProfileAnalysisCrew:
     """Separate crew dedicated to analyzing profiles (resume, GitHub) and extracting context"""
     
     def __init__(self):
-        self.llm = ChatOpenAI(
-            base_url=settings.NVIDIA_BASE_URL,
-            model=settings.NVIDIA_MODEL,
-            temperature=0.3,
-            api_key=settings.NVIDIA_API_KEY
+        model_name = settings.GEMINI_MODEL if settings.GEMINI_MODEL.startswith("gemini/") else f"gemini/{settings.GEMINI_MODEL}"
+        self.llm = LLM(
+            model=model_name,
+            api_key=settings.GEMINI_API_KEY,
+            temperature=0.3
         )
     
     def get_resume_extractor(self) -> Agent:
@@ -68,7 +68,7 @@ class ProfileAnalysisCrew:
             allow_delegation=False
         )
     
-    def analyze_profile(
+    async def analyze_profile(
         self, 
         resume_text: str = None, 
         github_data: Dict = None,
@@ -230,14 +230,12 @@ class ProfileAnalysisCrew:
             verbose=True
         )
         
-        # Execute
-        result = crew.kickoff()
+        # Execute asynchronously — required when called from within an async event loop
+        result = await crew.kickoff_async()
         
-        # Parse result
-        try:
-            return json.loads(result)
-        except:
-            return {
-                "error": "Failed to parse profile analysis result",
-                "raw_result": result
-            }
+        # Parse result — handles CrewOutput objects and markdown code fences
+        fallback = {
+            "error": "Failed to parse profile analysis result",
+            "raw_result": str(result)
+        }
+        return parse_crew_result(result, fallback=fallback)

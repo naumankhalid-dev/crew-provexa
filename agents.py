@@ -1,16 +1,15 @@
-from crewai import Agent, Task, Crew
-from langchain_openai import ChatOpenAI
+from crewai import Agent, Task, Crew, LLM
 from config import settings
 from typing import List, Dict, Any
 
 
 class InterviewAgents:
     def __init__(self):
-        self.llm = ChatOpenAI(
-            base_url=settings.NVIDIA_BASE_URL,
-            model=settings.NVIDIA_MODEL,
-            temperature=0.7,
-            api_key=settings.NVIDIA_API_KEY
+        model_name = settings.GEMINI_MODEL if settings.GEMINI_MODEL.startswith("gemini/") else f"gemini/{settings.GEMINI_MODEL}"
+        self.llm = LLM(
+            model=model_name,
+            api_key=settings.GEMINI_API_KEY,
+            temperature=0.7
         )
         
     def get_profile_analyzer(self) -> Agent:

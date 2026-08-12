@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 import aiofiles
 import os
+import json
 from datetime import datetime
 
 from models import (
@@ -11,6 +12,36 @@ from models import (
 )
 from interview_system import InterviewSystem
 from job_service import JobRecommendationService
+from utils import parse_crew_result
+
+
+def safe_parse_list(value: Optional[str]) -> list:
+    """Parse a skills/tags string into a list.
+    Accepts: JSON array '["a","b"]', comma-separated 'a,b', or empty/None."""
+    if not value or not value.strip():
+        return []
+    text = value.strip()
+    if text.startswith("["):
+        try:
+            result = json.loads(text)
+            return result if isinstance(result, list) else []
+        except json.JSONDecodeError:
+            pass
+    # Fallback: treat as comma-separated
+    return [s.strip() for s in text.split(",") if s.strip()]
+
+
+def safe_parse_json(value: str) -> any:
+    """Parse a JSON string, raising HTTPException(422) with a clear message on failure."""
+    if not value or not value.strip():
+        raise HTTPException(status_code=422, detail="'responses' field is required and must be valid JSON")
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid JSON in 'responses': {exc}"
+        )
 
 app = FastAPI(title="AI Interview & Assessment System", version="1.0.0")
 
@@ -69,10 +100,7 @@ async def analyze_profile(
             resume_text = file_path
         
         # Parse skills if provided
-        skills_list = []
-        if skills:
-            import json
-            skills_list = json.loads(skills)
+        skills_list = safe_parse_list(skills)
         
         # Create candidate profile
         candidate = CandidateProfile(
@@ -87,7 +115,7 @@ async def analyze_profile(
         )
         
         # Prepare profile using ProfileAnalysisCrew
-        profile_context = interview_system.prepare_candidate_profile(candidate)
+        profile_context = await interview_system.prepare_candidate_profile(candidate)
         
         return {
             "status": "success",
@@ -137,10 +165,7 @@ async def generate_interview_questions(
             resume_text = file_path
         
         # Parse skills if provided
-        skills_list = []
-        if skills:
-            import json
-            skills_list = json.loads(skills)
+        skills_list = safe_parse_list(skills)
         
         # Create candidate profile
         candidate = CandidateProfile(
@@ -155,8 +180,8 @@ async def generate_interview_questions(
         )
         
         # Prepare profile context using ProfileAnalysisCrew and generate questions using InterviewCrew
-        profile_context = interview_system.prepare_candidate_profile(candidate)
-        questions = interview_system.generate_interview_questions(profile_context, num_questions)
+        profile_context = await interview_system.prepare_candidate_profile(candidate)
+        questions = await interview_system.generate_interview_questions(profile_context, num_questions)
         
         return {
             "status": "success",
@@ -201,9 +226,8 @@ async def evaluate_interview(
             resume_text = file_path
         
         # Parse skills and responses
-        import json
-        skills_list = json.loads(skills) if skills else []
-        responses_data = json.loads(responses)
+        skills_list = safe_parse_list(skills)
+        responses_data = safe_parse_json(responses)
         
         # Create candidate profile
         candidate = CandidateProfile(
@@ -218,7 +242,7 @@ async def evaluate_interview(
         )
         
         # Prepare profile context using ProfileAnalysisCrew
-        profile_context = interview_system.prepare_candidate_profile(candidate)
+        profile_context = await interview_system.prepare_candidate_profile(candidate)
         
         # Recreate questions and responses (in production, store questions from previous step)
         # For now, we'll use the responses directly
@@ -241,7 +265,7 @@ async def evaluate_interview(
         ]
         
         # Evaluate responses using InterviewCrew
-        result = interview_system.evaluate_interview_responses(
+        result = await interview_system.evaluate_interview_responses(
             profile_context, questions, interview_responses
         )
         
@@ -380,9 +404,8 @@ async def complete_assessment(
             resume_text = file_path
         
         # Parse skills and responses
-        import json
-        skills_list = json.loads(skills) if skills else []
-        responses_data = json.loads(responses)
+        skills_list = safe_parse_list(skills)
+        responses_data = safe_parse_json(responses)
         
         # Create candidate profile
         candidate = CandidateProfile(
@@ -397,7 +420,7 @@ async def complete_assessment(
         )
         
         # Prepare profile context using ProfileAnalysisCrew
-        profile_context = interview_system.prepare_candidate_profile(candidate)
+        profile_context = await interview_system.prepare_candidate_profile(candidate)
         
         # Recreate questions and responses
         questions = [
@@ -419,7 +442,7 @@ async def complete_assessment(
         ]
         
         # Evaluate interview using InterviewCrew
-        interview_result = interview_system.evaluate_interview_responses(
+        interview_result = await interview_system.evaluate_interview_responses(
             profile_context, questions, interview_responses
         )
         

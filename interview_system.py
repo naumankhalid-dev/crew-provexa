@@ -15,7 +15,7 @@ class InterviewSystem:
         self.interview_crew = InterviewCrew()
         self.profile_analyzer = ProfileAnalyzer()
         
-    def prepare_candidate_profile(self, candidate: CandidateProfile) -> Dict:
+    async def prepare_candidate_profile(self, candidate: CandidateProfile) -> Dict:
         """Prepare comprehensive candidate profile using ProfileAnalysisCrew"""
         # Extract resume text if provided
         resume_text = None
@@ -30,8 +30,8 @@ class InterviewSystem:
         if candidate.github_url:
             github_data = self.profile_analyzer.analyze_github_profile(candidate.github_url)
         
-        # Use ProfileAnalysisCrew to analyze the profile
-        profile_context = self.profile_analysis_crew.analyze_profile(
+        # Use ProfileAnalysisCrew to analyze the profile (async)
+        profile_context = await self.profile_analysis_crew.analyze_profile(
             resume_text=resume_text,
             github_data=github_data,
             provided_skills=candidate.skills,
@@ -46,10 +46,10 @@ class InterviewSystem:
         
         return profile_context
     
-    def generate_interview_questions(self, profile_context: Dict, num_questions: int = 10) -> List[InterviewQuestion]:
+    async def generate_interview_questions(self, profile_context: Dict, num_questions: int = 10) -> List[InterviewQuestion]:
         """Generate interview questions using InterviewCrew based on profile context"""
-        # Use InterviewCrew to generate domain-specific questions
-        questions_data = self.interview_crew.generate_interview_questions(
+        # Use InterviewCrew to generate domain-specific questions (async)
+        questions_data = await self.interview_crew.generate_interview_questions(
             profile_context=profile_context,
             num_questions=num_questions
         )
@@ -82,7 +82,7 @@ class InterviewSystem:
         
         return questions
     
-    def evaluate_interview_responses(
+    async def evaluate_interview_responses(
         self, 
         profile_context: Dict, 
         questions: List[InterviewQuestion], 
@@ -108,8 +108,8 @@ class InterviewSystem:
             for r in responses
         ]
         
-        # Use InterviewCrew to evaluate
-        evaluation_result = self.interview_crew.evaluate_interview(
+        # Use InterviewCrew to evaluate (async)
+        evaluation_result = await self.interview_crew.evaluate_interview(
             profile_context=profile_context,
             questions=questions_dict,
             responses=responses_dict
