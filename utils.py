@@ -75,3 +75,29 @@ def parse_crew_result(result: Any, fallback: Any = None) -> Any:
             continue
 
     return fallback
+
+
+def get_default_llm(temperature: float = 0.7):
+    """
+    Returns an LLM instance. Uses NVIDIA NIM if key is available (high rate limit),
+    otherwise falls back to Gemini.
+    """
+    from config import settings
+
+    if getattr(settings, "NVIDIA_API_KEY", None):
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(
+            base_url=settings.NVIDIA_BASE_URL,
+            model=settings.NVIDIA_MODEL,
+            api_key=settings.NVIDIA_API_KEY,
+            temperature=temperature
+        )
+    else:
+        from crewai import LLM
+        model_name = settings.GEMINI_MODEL if settings.GEMINI_MODEL.startswith("gemini/") else f"gemini/{settings.GEMINI_MODEL}"
+        return LLM(
+            model=model_name,
+            api_key=settings.GEMINI_API_KEY,
+            temperature=temperature
+        )
+

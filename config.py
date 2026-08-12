@@ -4,7 +4,7 @@ from typing import Optional
 
 class Settings(BaseSettings):
     GEMINI_API_KEY: str
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-flash-latest"
 
     NVIDIA_API_KEY: Optional[str] = None
     NVIDIA_MODEL: str = "meta/llama-3.1-70b-instruct"

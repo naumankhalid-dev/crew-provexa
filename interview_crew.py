@@ -2,19 +2,14 @@ from crewai import Agent, Task, Crew, LLM
 from config import settings
 from typing import Dict, List, Any
 import json
-from utils import parse_crew_result
+from utils import parse_crew_result, get_default_llm
 
 
 class InterviewCrew:
     """Crew dedicated to conducting interviews and identifying strong/weak areas"""
     
     def __init__(self):
-        model_name = settings.GEMINI_MODEL if settings.GEMINI_MODEL.startswith("gemini/") else f"gemini/{settings.GEMINI_MODEL}"
-        self.llm = LLM(
-            model=model_name,
-            api_key=settings.GEMINI_API_KEY,
-            temperature=0.7
-        )
+        self.llm = get_default_llm(temperature=0.7)
     
     def get_domain_interviewer(self) -> Agent:
         """Agent to generate domain-specific interview questions"""

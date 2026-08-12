@@ -57,9 +57,16 @@ class ProfileAnalyzer:
             # Extract languages used
             languages = {}
             for repo in repos:
-                repo_languages = repo.get_languages()
-                for lang, bytes_count in repo_languages.items():
-                    languages[lang] = languages.get(lang, 0) + bytes_count
+                try:
+                    repo_languages = repo.get_languages()
+                    for lang, bytes_count in repo_languages.items():
+                        try:
+                            b_val = int(bytes_count)
+                        except (ValueError, TypeError):
+                            b_val = 0
+                        languages[lang] = int(languages.get(lang, 0)) + b_val
+                except Exception:
+                    continue
             
             # Get total stars and forks
             total_stars = sum(repo.stargazers_count for repo in repos)

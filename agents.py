@@ -3,14 +3,12 @@ from config import settings
 from typing import List, Dict, Any
 
 
+from utils import get_default_llm
+
+
 class InterviewAgents:
     def __init__(self):
-        model_name = settings.GEMINI_MODEL if settings.GEMINI_MODEL.startswith("gemini/") else f"gemini/{settings.GEMINI_MODEL}"
-        self.llm = LLM(
-            model=model_name,
-            api_key=settings.GEMINI_API_KEY,
-            temperature=0.7
-        )
+        self.llm = get_default_llm(temperature=0.7)
         
     def get_profile_analyzer(self) -> Agent:
         """Agent to analyze candidate's resume and GitHub profile"""

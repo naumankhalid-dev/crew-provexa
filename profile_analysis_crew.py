@@ -2,19 +2,14 @@ from crewai import Agent, Task, Crew, LLM
 from config import settings
 from typing import Dict, List, Any
 import json
-from utils import parse_crew_result
+from utils import parse_crew_result, get_default_llm
 
 
 class ProfileAnalysisCrew:
     """Separate crew dedicated to analyzing profiles (resume, GitHub) and extracting context"""
     
     def __init__(self):
-        model_name = settings.GEMINI_MODEL if settings.GEMINI_MODEL.startswith("gemini/") else f"gemini/{settings.GEMINI_MODEL}"
-        self.llm = LLM(
-            model=model_name,
-            api_key=settings.GEMINI_API_KEY,
-            temperature=0.3
-        )
+        self.llm = get_default_llm(temperature=0.3)
     
     def get_resume_extractor(self) -> Agent:
         """Agent to extract information from resume text"""
