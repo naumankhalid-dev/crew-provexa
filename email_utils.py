@@ -9,7 +9,7 @@ SUPPRESS_SEND = False
 
 conf = ConnectionConfig(
     MAIL_USERNAME=getattr(settings, "MAIL_USERNAME", "mohib.pieces23febuary@gmail.com"),
-    MAIL_PASSWORD=getattr(settings, "MAIL_PASSWORD", "ndvc gmjb voer rbhg"),
+    MAIL_PASSWORD=getattr(settings, "MAIL_PASSWORD", "xxxx xxxx xxxx xxxx"),
     MAIL_FROM=getattr(settings, "MAIL_FROM", "mohib.pieces23febuary@gmail.com"),
     MAIL_PORT=587,
     MAIL_SERVER="smtp.gmail.com",
