@@ -1,8 +1,11 @@
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+from dotenv import load_dotenv
+import os
+load_dotenv()
+
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 import aiofiles
-import os
 import json
 from datetime import datetime
 
@@ -13,6 +16,28 @@ from models import (
 from interview_system import InterviewSystem
 from job_service import JobRecommendationService
 from utils import parse_crew_result
+from database import init_db, get_db
+from auth_service import signup_user, login_user, verify_2fa_otp, resend_2fa_otp
+from sqlalchemy.ext.asyncio import AsyncSession
+from pydantic import BaseModel, EmailStr
+
+
+class SignupRequest(BaseModel):
+    name: str
+    email: EmailStr
+    password: str
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+class Verify2FARequest(BaseModel):
+    email: EmailStr
+    otp_code: str
+
+class ResendOTPRequest(BaseModel):
+    email: EmailStr
+
 
 
 def safe_parse_list(value: Optional[str]) -> list:
@@ -43,7 +68,12 @@ def safe_parse_json(value: str) -> any:
             detail=f"Invalid JSON in 'responses': {exc}"
         )
 
-app = FastAPI(title="AI Interview & Assessment System", version="1.0.0")
+
+app = FastAPI(
+    title="AI Interview & Assessment System API",
+    description="Multi-agent interview system powered by CrewAI with Profile Classification, Targeted Learning & ATS CV Injection",
+    version="1.0.0"
+)
 
 # Configure CORS
 app.add_middleware(
@@ -63,6 +93,11 @@ UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
+@app.on_event("startup")
+async def startup_event():
+    await init_db()
+
+
 @app.get("/")
 async def root():
     """Health check endpoint"""
@@ -71,6 +106,47 @@ async def root():
         "service": "AI Interview & Assessment System",
         "version": "1.0.0"
     }
+
+
+# --- AUTHENTICATION & 2FA ENDPOINTS ---
+@app.post("/api/v1/auth/signup")
+async def api_signup(req: SignupRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        return await signup_user(db, req.name, req.email, req.password)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v1/auth/login")
+async def api_login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        return await login_user(db, req.email, req.password)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v1/auth/verify-2fa")
+async def api_verify_2fa(req: Verify2FARequest, db: AsyncSession = Depends(get_db)):
+    try:
+        return await verify_2fa_otp(db, req.email, req.otp_code)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/v1/auth/resend-otp")
+async def api_resend_otp(req: ResendOTPRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        return await resend_2fa_otp(db, req.email)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/api/v1/profile/analyze")
@@ -341,10 +417,17 @@ async def recommend_jobs(
             CourseRecommendation(**c) for c in interview_result.get("course_recommendations", [])
         ]
         
+        score_val = float(interview_result.get("overall_score", 80.0))
+        computed_level = interview_result.get("assessed_level")
+        if not computed_level:
+            computed_level = "senior" if score_val >= 85 else "mid" if score_val >= 65 else "junior" if score_val >= 45 else "fresher"
+
         result = InterviewResult(
-            candidate_name=interview_result.get("candidate_name"),
-            target_role=interview_result.get("target_role"),
-            overall_score=interview_result.get("overall_score", 0),
+            candidate_name=interview_result.get("candidate_name") or "Candidate",
+            target_role=interview_result.get("target_role") or "Software Engineer",
+            overall_score=score_val,
+            assessed_level=computed_level,
+            role_match_percentage=float(interview_result.get("role_match_percentage", score_val)),
             skill_assessments=skill_assessments,
             analysis=analysis,
             course_recommendations=course_recommendations,

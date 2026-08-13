@@ -15,7 +15,13 @@ class Settings(BaseSettings):
     ADZUNA_APP_ID: Optional[str] = None
 
     # Database
-    DATABASE_URL: str = "postgresql+asyncpg://crewai:crewai_pass@localhost:5432/crewai_db"
+    DATABASE_URL: str = "sqlite+aiosqlite:///./provexa_db.sqlite3"
+
+    # Email & Auth
+    MAIL_USERNAME: str = "suzumelilly@gmail.com"
+    MAIL_PASSWORD: str = "xyvo lttj sjki cmtx"
+    MAIL_FROM: str = "suzumelilly@gmail.com"
+    JWT_SECRET: str = "provexa_secure_jwt_secret_key_2026"
 
     # Redis
     REDIS_URL: str = "redis://:redis_pass@localhost:6379/0"
@@ -28,3 +34,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
