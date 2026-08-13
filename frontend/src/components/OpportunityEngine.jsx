@@ -1,19 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Target, Search, Check, AlertTriangle, XCircle, ArrowRight, Briefcase, Building, MapPin, DollarSign, Sparkles } from 'lucide-react';
+import { Target, Search, Check, AlertTriangle, XCircle, ArrowRight, Briefcase, Building, MapPin, DollarSign, Sparkles, ExternalLink } from 'lucide-react';
 import { fetchJobRecommendations } from '../services/api';
 
 export default function OpportunityEngine({ candidate, setSelectedJob, onNextTab }) {
   const [jobDescription, setJobDescription] = useState(
     `We are seeking a Senior Backend & AI Systems Engineer to build high-concurrency microservices, AI orchestrations in Python, and containerized deployments using Docker and Kubernetes. Requirements: 4+ years Python experience, FastAPI, PostgreSQL, Redis, multi-agent frameworks, and cloud deployment pipelines.`
   );
-  const [targetTitle, setTargetTitle] = useState(candidate.target_role || 'Senior Backend / AI Systems Engineer');
+  const [targetTitle, setTargetTitle] = useState(candidate?.target_role || 'Senior Backend / AI Systems Engineer');
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [activeAnalysis, setActiveAnalysis] = useState(null);
 
   useEffect(() => {
+    if (candidate?.target_role) {
+      setTargetTitle(candidate.target_role);
+    }
+  }, [candidate?.target_role]);
+
+  useEffect(() => {
     loadRecommendations();
-  }, [candidate?.target_role, targetTitle]);
+  }, [targetTitle, candidate?.target_role]);
 
   const loadRecommendations = async () => {
     setLoading(true);
@@ -260,10 +266,16 @@ export default function OpportunityEngine({ candidate, setSelectedJob, onNextTab
                     <span className="font-mono" style={{ fontSize: '0.78rem', color: 'var(--mineral-700)', fontWeight: 600 }}>
                       {job.salary_range}
                     </span>
-                    <button onClick={() => handleSelectJob(job)} className="btn-secondary" style={{ padding: '0.3rem 0.65rem', fontSize: '0.78rem' }}>
-                      <span>Interview</span>
-                      <ArrowRight size={12} />
-                    </button>
+                    <a 
+                      href={job.url || job.redirect_url || `https://www.adzuna.com/search?q=${encodeURIComponent(title)}`} 
+                      target="_blank" 
+                      rel="noopener noreferrer" 
+                      className="btn-primary" 
+                      style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem', textDecoration: 'none' }}
+                    >
+                      <span>Apply Job</span>
+                      <ExternalLink size={12} />
+                    </a>
                   </div>
                 </div>
               );

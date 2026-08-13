@@ -1,7 +1,7 @@
 import React from 'react';
-import { ShieldCheck, UserCheck, Sparkles, Award, Lock } from 'lucide-react';
+import { ShieldCheck, UserCheck, Sparkles, Award, Lock, LogOut } from 'lucide-react';
 
-export default function Header({ activeTab, setActiveTab, candidate, onOpenAuth, onOpenSub, isAuth }) {
+export default function Header({ activeTab, setActiveTab, candidate, onOpenAuth, onOpenSub, isAuth, onLogout }) {
   return (
     <header style={{
       backgroundColor: '#FFFFFF',
@@ -38,6 +38,7 @@ export default function Header({ activeTab, setActiveTab, candidate, onOpenAuth,
         {/* Global Navigation Tabs */}
         <nav style={{ display: 'flex', gap: '0.35rem' }}>
           {[
+            { id: 'dashboard', label: 'Dashboard' },
             { id: 'profile', label: '1. Evidence & Profile' },
             { id: 'interview', label: '2. AI Interview Arena' },
             { id: 'verdict', label: '3. Verdict & Report' },
@@ -84,8 +85,27 @@ export default function Header({ activeTab, setActiveTab, candidate, onOpenAuth,
               </>
             )}
           </button>
+
+          {isAuth && (
+            <button
+              onClick={onLogout}
+              className="btn-secondary"
+              title="Sign Out of Portal"
+              style={{
+                padding: '0.45rem 0.75rem',
+                fontSize: '0.82rem',
+                color: 'var(--vermilion-600)',
+                borderColor: 'var(--vermilion-100)',
+                backgroundColor: '#fef2f2'
+              }}
+            >
+              <LogOut size={14} />
+              <span>Logout</span>
+            </button>
+          )}
         </div>
       </div>
     </header>
   );
 }
+

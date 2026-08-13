@@ -11,20 +11,22 @@ export default function PersonalizedCourse({ candidate, selectedJob, onTailorRes
   const [showHint, setShowHint] = useState(false);
   const [exerciseFeedback, setExerciseFeedback] = useState('');
 
-  const jobTitle = selectedJob?.title || candidate?.target_role || 'Senior Backend Engineer';
+  const jobTitle = selectedJob?.title || candidate?.target_role || 'Software Engineer';
 
   useEffect(() => {
     fetchCourse();
-  }, []);
+  }, [selectedJob, candidate?.target_role]);
 
   const fetchCourse = async () => {
     setLoading(true);
     try {
       const res = await generateCourse({
         job_id: selectedJob?.job_id || 'job-901',
-        target_role: jobTitle
+        target_role: jobTitle,
+        current_score: candidate?.readiness_score || 70,
+        weaknesses: candidate?.skills || []
       });
-      if (res.course) {
+      if (res && res.course) {
         setCourse(res.course);
       }
     } catch (err) {

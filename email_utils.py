@@ -8,9 +8,9 @@ from config import settings
 SUPPRESS_SEND = False
 
 conf = ConnectionConfig(
-    MAIL_USERNAME=getattr(settings, "MAIL_USERNAME", "duashehzad969@gmail.com"),
-    MAIL_PASSWORD=getattr(settings, "MAIL_PASSWORD", "xyvo lttj sjki cmtx"),
-    MAIL_FROM=getattr(settings, "MAIL_FROM", "duashehzad969@gmail.com"),
+    MAIL_USERNAME=getattr(settings, "MAIL_USERNAME", "mohib.pieces23febuary@gmail.com"),
+    MAIL_PASSWORD=getattr(settings, "MAIL_PASSWORD", "ndvc gmjb voer rbhg"),
+    MAIL_FROM=getattr(settings, "MAIL_FROM", "mohib.pieces23febuary@gmail.com"),
     MAIL_PORT=587,
     MAIL_SERVER="smtp.gmail.com",
     MAIL_STARTTLS=True,

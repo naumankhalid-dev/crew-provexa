@@ -51,6 +51,25 @@ export async function resendOTP(data) {
   return resData;
 }
 
+export async function fetchMyProfile() {
+  const token = localStorage.getItem('provexa_token');
+  if (!token) return null;
+
+  try {
+    const response = await fetch(`${API_BASE}/profile/me`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } catch (err) {
+    console.warn('Failed to fetch user profile from NeonDB backend:', err);
+    return null;
+  }
+}
+
 // Initial Clean Candidate State Template
 export const DEFAULT_CANDIDATE = {
   id: '',
@@ -144,7 +163,7 @@ export async function generateInterviewQuestions(candidateData) {
     fd.append('experience_years', candidateData.experience_years || 2.0);
     if (candidateData.github_url) fd.append('github_url', candidateData.github_url);
     if (candidateData.skills) fd.append('skills', Array.isArray(candidateData.skills) ? JSON.stringify(candidateData.skills) : candidateData.skills);
-    fd.append('num_questions', '3');
+    fd.append('num_questions', String(candidateData.num_questions || candidateData.numQuestions || 3));
 
     const response = await fetch(`${API_BASE}/interview/questions`, {
       method: 'POST',
@@ -297,11 +316,18 @@ export async function completeAssessment(candidateData) {
 }
 
 export async function generateCourse(data) {
+  const role = data?.target_role || 'Software Engineer';
+  const score = data?.current_score || 70;
+  const rawWeaknesses = data?.weaknesses || [];
+  const weaknesses = Array.isArray(rawWeaknesses) ? rawWeaknesses : [rawWeaknesses];
+
   try {
     const fd = new FormData();
-    fd.append('target_role', data.target_role || 'Software Engineer');
-    fd.append('current_score', '75.0');
-    fd.append('weaknesses', JSON.stringify(['Kubernetes Helm Charts', 'Docker Multi-Stage Builds']));
+    fd.append('target_role', role);
+    fd.append('current_score', String(score));
+    if (weaknesses.length > 0) {
+      fd.append('weaknesses', JSON.stringify(weaknesses));
+    }
 
     const response = await fetch(`${API_BASE}/course/generate`, {
       method: 'POST',
@@ -310,34 +336,82 @@ export async function generateCourse(data) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json();
   } catch (err) {
-    console.warn('Backend endpoint unavailable, using mock personalized course sprint:', err);
+    console.warn('Backend endpoint unavailable, generating dynamic course sprint fallback:', err);
+    
+    const roleLower = role.toLowerCase();
+    const isFrontend = roleLower.includes('frontend') || roleLower.includes('react') || roleLower.includes('ui') || roleLower.includes('web');
+    const isDevOps = roleLower.includes('devops') || roleLower.includes('cloud') || roleLower.includes('docker');
+
+    let modules = [];
+    if (isFrontend) {
+      modules = [
+        {
+          module_title: `Module 01 — Modern React State Architecture & Performance`,
+          skill_name: "React State Architecture",
+          concept_explanation: `Mastering state management strategies for scalable ${role} applications. Structuring global state vs localized component state, avoiding unnecessary re-renders with useMemo/useCallback, and managing async data states.`,
+          code_example: `import React, { useReducer } from 'react';\n\nconst initialState = { items: [], loading: false };\nfunction reducer(state, action) {\n  switch(action.type) {\n    case 'FETCH_START': return { ...state, loading: true };\n    case 'FETCH_SUCCESS': return { ...state, loading: false, items: action.payload };\n    default: return state;\n  }\n}\n\nexport function Component() {\n  const [state, dispatch] = useReducer(reducer, initialState);\n  return <div>Loaded items: {state.items.length}</div>;\n}`,
+          validation_exercise: "Refactor a component that re-renders 50 times per second into an optimized useMemo / memo structure.",
+          solution_hint: "Wrap expensive items list calculation in useMemo and extract child item components into React.memo."
+        },
+        {
+          module_title: `Module 02 — Modern Responsive CSS Architecture & Layout Systems`,
+          skill_name: "CSS Architecture",
+          concept_explanation: `Building responsive, accessible design systems using CSS Flexbox, Grid, container queries, and custom CSS design tokens.`,
+          code_example: `.dashboard-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));\n  gap: 1.5rem;\n}\n@container (min-width: 600px) {\n  .card { padding: 2rem; }\n}`,
+          validation_exercise: "Create a fluid 3-column grid layout that automatically collapses to 1 column on screens smaller than 640px.",
+          solution_hint: "Use grid-template-columns: repeat(auto-fit, minmax(300px, 1fr))."
+        }
+      ];
+    } else if (isDevOps) {
+      modules = [
+        {
+          module_title: "Module 01 — Multi-Stage Docker Build Optimization & Security",
+          skill_name: "Docker Containers",
+          concept_explanation: "Optimizing container images for production deployment, caching dependency layers, and non-root security execution.",
+          code_example: `FROM python:3.11-slim as builder\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\n\nFROM python:3.11-slim\nCOPY --from=builder /usr/local /usr/local\nCOPY . /app\nCMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]`,
+          validation_exercise: "Write a multi-stage Dockerfile that reduces total image size below 180MB.",
+          solution_hint: "Use slim base images and strip dev dependencies in final runner stage."
+        },
+        {
+          module_title: "Module 02 — Kubernetes Pod Manifests & Deployment Orchestration",
+          skill_name: "Kubernetes Orchestration",
+          concept_explanation: "Deploying high-availability pod replicas, configuring liveness/readiness probes, and ingress routing.",
+          code_example: `apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: app-api\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n      - name: api\n        image: app/api:v1\n        ports:\n        - containerPort: 8000`,
+          validation_exercise: "Create a Kubernetes Deployment spec with LivenessProbe checking HTTP / endpoint every 10 seconds.",
+          solution_hint: "Define httpGet on port 8000 with initialDelaySeconds: 15."
+        }
+      ];
+    } else {
+      modules = [
+        {
+          module_title: `Module 01 — Advanced ${role} System Design & Microservice Architecture`,
+          skill_name: `${role} Architecture`,
+          concept_explanation: `Building high-throughput, low-latency microservices for ${role}. Structuring clean code architectures, dependency injection, and asynchronous I/O loops.`,
+          code_example: `from fastapi import FastAPI, Depends, BackgroundTasks\n\napp = FastAPI(title="${role} Core API")\n\n@app.post("/tasks")\nasync def create_task(bg: BackgroundTasks):\n    bg.add_task(process_heavy_job)\n    return {"status": "processing"}`,
+          validation_exercise: `Design an asynchronous task processor for ${role} workloads handling 1,000 requests/sec.`,
+          solution_hint: "Offload blocking long-running computation to worker tasks or Redis task queues."
+        },
+        {
+          module_title: `Module 02 — Database Indexing, Caching & Performance Optimization`,
+          skill_name: "Database & Cache Optimization",
+          concept_explanation: "Optimizing database query execution plans, connection pool limits, and implementing multi-layer Redis caching.",
+          code_example: `import redis.asyncio as redis\n\nr = redis.Redis(host='localhost', port=6379)\n\nasync def get_user_cached(uid: str):\n    cached = await r.get(f"user:{uid}")\n    if cached: return cached\n    db_data = await fetch_from_db(uid)\n    await r.setex(f"user:{uid}", 300, db_data)\n    return db_data`,
+          validation_exercise: "Implement a read-through cache pattern with 5-minute TTL for API user queries.",
+          solution_hint: "Check Redis cache key before database call, set ex=300 TTL on cache set."
+        }
+      ];
+    }
+
     return {
       status: 'success',
       course: {
-        title: "Senior AI Systems & Kubernetes Readiness Sprint",
-        target_role: data.target_role || "Senior Backend / AI Systems Engineer",
-        current_score: 75,
-        target_score: 95,
-        estimated_duration: "10 Days",
-        summary: "Targeted readiness sprint focusing on bridging the identified Kubernetes container orchestration and production deployment gaps.",
-        modules: [
-          {
-            module_title: "Module 01 — Docker Production Best Practices & Multi-Stage Builds",
-            skill_name: "Docker",
-            concept_explanation: "Optimizing Python container images for minimal footprint, caching pip dependencies, non-root security execution, and multi-stage builds.",
-            code_example: `FROM python:3.11-slim as builder\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\n\nFROM python:3.11-slim\nCOPY --from=builder /usr/local /usr/local\nCOPY . /app\nCMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]`,
-            validation_exercise: "Write a multi-stage Dockerfile for a FastAPI + Redis service that reduces total image size below 180MB.",
-            solution_hint: "Use slim base images and strip dev dependencies in final runner stage."
-          },
-          {
-            module_title: "Module 02 — Kubernetes Deployments, Services & Ingress Routes",
-            skill_name: "Kubernetes",
-            concept_explanation: "Deploying high-availability FastAPI pods, setting liveness/readiness probes, and configuring horizontal pod autoscalers (HPA).",
-            code_example: `apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: provexa-api\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n      - name: api\n        image: provexa/api:v0.2\n        ports:\n        - containerPort: 8000`,
-            validation_exercise: "Create a Kubernetes Deployment spec with LivenessProbe checking HTTP / endpoint every 10 seconds.",
-            solution_hint: "Define httpGet on port 8000 with initialDelaySeconds: 15."
-          }
-        ]
+        title: `Targeted Upskilling: ${role}`,
+        target_role: role,
+        current_score: score,
+        target_score: Math.min(100, score + 15),
+        estimated_duration: "7 Days",
+        summary: `Targeted readiness sprint tailored to ${role} gap bridge.`,
+        modules: modules
       }
     };
   }
@@ -375,6 +449,9 @@ export async function fetchJobRecommendations(data) {
   const score = data?.overall_score || 80;
   const level = data?.assessed_level || (score >= 85 ? "senior" : score >= 65 ? "mid" : score >= 45 ? "junior" : "fresher");
   const skillsList = data?.skills || ["Programming", "System Design"];
+  
+  const roleLower = roleName.toLowerCase();
+  const isFrontend = roleLower.includes('frontend') || roleLower.includes('react') || roleLower.includes('ui') || roleLower.includes('web');
 
   try {
     const payload = {
@@ -417,36 +494,33 @@ export async function fetchJobRecommendations(data) {
         jobs: [
           {
             job_id: 'job-f1',
-            title: 'Senior Frontend Architect (React / Next.js)',
+            job_title: 'Senior Frontend Architect (React / Next.js)',
             company: 'Vercel Labs',
             location: 'San Francisco, CA (Remote)',
-            match_score: 94,
-            readiness_score: 89,
-            required_skills: ['React', 'TypeScript', 'Next.js', 'Tailwind CSS', 'CSS Architecture'],
-            source: 'VANTERIX Discovery Adapter',
-            salary_range: '$155,000 - $190,000'
+            match_percentage: 94,
+            required_skills: ['React', 'TypeScript', 'Next.js', 'Tailwind CSS'],
+            salary_range: '$155,000 - $190,000',
+            url: `https://www.adzuna.com/search?q=${encodeURIComponent(roleName)}`
           },
           {
             job_id: 'job-f2',
-            title: 'Staff UI Infrastructure & Systems Engineer',
+            job_title: 'Staff UI Infrastructure & Systems Engineer',
             company: 'Linear App',
             location: 'Remote',
-            match_score: 88,
-            readiness_score: 83,
-            required_skills: ['React', 'State Management', 'Tailwind CSS', 'Design Systems', 'WebGL'],
-            source: 'VANTERIX Discovery Adapter',
-            salary_range: '$165,000 - $205,000'
+            match_percentage: 88,
+            required_skills: ['React', 'State Management', 'Tailwind CSS', 'Design Systems'],
+            salary_range: '$165,000 - $205,000',
+            url: `https://www.adzuna.com/search?q=${encodeURIComponent(roleName)}`
           },
           {
             job_id: 'job-f3',
-            title: 'Lead Web Frontend Developer',
+            job_title: 'Lead Web Frontend Developer',
             company: 'Stripe',
             location: 'New York / Remote',
-            match_score: 81,
-            readiness_score: 76,
-            required_skills: ['React', 'JavaScript (ESNext)', 'CSS Tokens', 'E2E Testing', 'Performance'],
-            source: 'Seeded Partner Network',
-            salary_range: '$160,000 - $200,000'
+            match_percentage: 81,
+            required_skills: ['React', 'JavaScript (ESNext)', 'CSS Tokens', 'Performance'],
+            salary_range: '$160,000 - $200,000',
+            url: `https://www.adzuna.com/search?q=${encodeURIComponent(roleName)}`
           }
         ]
       };
@@ -454,7 +528,38 @@ export async function fetchJobRecommendations(data) {
 
     return {
       status: 'success',
-      jobs: DEFAULT_JOBS
+      jobs: [
+        {
+          job_id: 'job-d1',
+          job_title: `${roleName}`,
+          company: 'Tech Solutions Partner',
+          location: 'Remote',
+          match_percentage: score,
+          required_skills: [roleName, 'System Architecture', 'Agile Execution'],
+          salary_range: '$135,000 - $175,000',
+          url: `https://www.adzuna.com/search?q=${encodeURIComponent(roleName)}`
+        },
+        {
+          job_id: 'job-d2',
+          job_title: `Senior ${roleName}`,
+          company: 'Scale Infrastructure Labs',
+          location: 'San Francisco, CA (Remote)',
+          match_percentage: Math.max(65, score - 5),
+          required_skills: [roleName, 'API Infrastructure', 'Performance'],
+          salary_range: '$150,000 - $190,000',
+          url: `https://www.adzuna.com/search?q=${encodeURIComponent(roleName)}`
+        },
+        {
+          job_id: 'job-d3',
+          job_title: `Staff ${roleName}`,
+          company: 'Enterprise Systems',
+          location: 'New York, NY (Hybrid)',
+          match_percentage: Math.max(60, score - 10),
+          required_skills: [roleName, 'Distributed Systems', 'Cloud Deployment'],
+          salary_range: '$165,000 - $210,000',
+          url: `https://www.adzuna.com/search?q=${encodeURIComponent(roleName)}`
+        }
+      ]
     };
   }
 }
