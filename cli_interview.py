@@ -61,11 +61,14 @@ async def run_interactive_interview():
     skills     = [s.strip() for s in skills_raw.split(",") if s.strip()] or ["Python"]
 
     github_url      = input("GitHub URL (optional)     : ").strip() or None
+    linkedin_url    = input("LinkedIn URL (optional)   : ").strip() or None
+    portfolio_url   = input("Portfolio URL (optional)  : ").strip() or None
     additional_info = input("Additional info (optional): ").strip() or None
 
     candidate = CandidateProfile(
         name=name, email=email, target_role=target_role,
         experience_years=experience_years, github_url=github_url,
+        linkedin_url=linkedin_url, portfolio_url=portfolio_url,
         additional_info=additional_info, skills=skills,
     )
 
@@ -208,13 +211,49 @@ async def run_interactive_interview():
         for ar in result.analysis.improvement_areas:
             print(f"  ~ {ar}")
 
-    if result.course_recommendations:
-        print(f"\n{SEP}")
-        print("  RECOMMENDED LEARNING PATH")
-        print(SEP)
-        for c in result.course_recommendations:
-            print(f"  [{c.priority.upper()}] {c.title}  ({c.duration_weeks} weeks)")
-            print(f"         {c.description}")
+    # ── Step 4.5: Generate Targeted Crash Course (Strategic Director + Course Creator) ──
+    section("TARGETED CRASH COURSE GENERATION (AI Learning Director is working...)")
+    try:
+        detailed_course = await system.generate_targeted_course(
+            target_role=result.target_role,
+            current_score=result.overall_score,
+            weaknesses=result.analysis.weaknesses,
+            improvement_areas=result.analysis.improvement_areas
+        )
+        result.detailed_course = detailed_course
+
+        print(f"\n  Course Title : {detailed_course.title}")
+        print(f"  Score Target : {detailed_course.current_score:.0f}% → {detailed_course.target_score:.0f}%")
+        print(f"  Selected Priority Skills (Selected 2-3 essential topics):")
+        for s in detailed_course.selected_priority_skills:
+            print(f"    • {s}")
+        print(f"\n  Summary: {detailed_course.summary}\n")
+
+        for idx, mod in enumerate(detailed_course.modules, 1):
+            print(f"{SEP}")
+            print(f"  MODULE {idx}: {mod.module_title.upper()} ({mod.skill_name})")
+            print(SEP)
+            print(f"\n  [CONCEPT OVERVIEW]\n  {mod.concept_explanation}\n")
+            print(f"  [PRACTICAL CODE EXAMPLE]\n{mod.code_example}\n")
+            print(f"  [VALIDATION EXERCISE / CODE QUESTION]\n  {mod.validation_exercise}\n")
+            if mod.solution_hint:
+                print(f"  [HINT / SOLUTION APPROACH]\n  {mod.solution_hint}\n")
+
+        # Interactive Course Completion & CV Injection
+        comp_choice = input("\n  Mark course as 'COMPLETED' and inject new skills into your CV? (y/n) [Default: y]: ").strip().lower()
+        if comp_choice in ("", "y", "yes"):
+            resume_input = candidate.resume_text or f"NAME: {candidate.name}\nROLE: {candidate.target_role}\nSKILLS: {', '.join(candidate.skills)}"
+            opt_res = await system.optimize_resume(
+                resume_text=resume_input,
+                newly_learned_skills=detailed_course.selected_priority_skills
+            )
+            print(f"\n{SEP}")
+            print("  ATS RESUME OPTIMIZATION RESULT (New Skills Injected)")
+            print(SEP)
+            print(f"  Changes Summary: {opt_res.summary_of_changes}\n")
+            print(f"  UPDATED RESUME TEXT:\n{opt_res.updated_resume_text}\n")
+    except Exception as e:
+        print(f"  [!] Course generation error: {e}")
 
     print(f"\n{SEP}")
     print("  INTERVIEW SUMMARY")
@@ -256,6 +295,7 @@ async def run_interactive_interview():
         print("  Skipped job search.")
 
     banner("Interview Complete — Good luck!")
+
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 

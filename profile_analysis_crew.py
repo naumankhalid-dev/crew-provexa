@@ -69,7 +69,10 @@ class ProfileAnalysisCrew:
         github_data: Dict = None,
         provided_skills: List[str] = None,
         experience_years: float = 0,
-        target_role: str = None
+        target_role: str = None,
+        linkedin_url: str = None,
+        portfolio_url: str = None,
+        web_profile_data: Dict = None
     ) -> Dict:
         """Run the profile analysis crew to extract comprehensive context"""
         
@@ -79,6 +82,8 @@ class ProfileAnalysisCrew:
         - Target Role: {target_role or 'Not specified'}
         - Experience Years: {experience_years}
         - Provided Skills: {', '.join(provided_skills or [])}
+        - LinkedIn URL: {linkedin_url or 'N/A'}
+        - Portfolio URL: {portfolio_url or 'N/A'}
         """
         
         if resume_text:
@@ -86,6 +91,10 @@ class ProfileAnalysisCrew:
         
         if github_data:
             profile_input += f"\n\nGITHUB PROFILE DATA:\n{json.dumps(github_data, indent=2)}"
+
+        if web_profile_data:
+            profile_input += f"\n\nWEB/PORTFOLIO ANALYSIS DATA:\n{json.dumps(web_profile_data, indent=2)}"
+
         
         # Create agents
         resume_extractor = self.get_resume_extractor()

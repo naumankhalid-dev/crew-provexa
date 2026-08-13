@@ -95,6 +95,32 @@ class ProfileAnalyzer:
         except Exception as e:
             return {"error": str(e)}
     
+    def analyze_web_profile(self, url: str) -> Dict:
+        """Analyze a web profile (LinkedIn or Personal Website/Portfolio) by extracting metadata/text."""
+        if not url:
+            return {}
+        try:
+            import httpx
+            headers = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            }
+            with httpx.Client(timeout=8.0, follow_redirects=True, headers=headers) as client:
+                resp = client.get(url)
+                if resp.status_code == 200:
+                    text = resp.text[:4000]
+                    # Strip basic HTML tags
+                    clean_text = re.sub(r'<[^>]+>', ' ', text)
+                    clean_text = re.sub(r'\s+', ' ', clean_text).strip()
+                    skills = self.extract_skills_from_text(clean_text)
+                    return {
+                        "url": url,
+                        "extracted_text_snippet": clean_text[:500],
+                        "inferred_skills": skills
+                    }
+        except Exception as e:
+            pass
+        return {"url": url, "inferred_skills": []}
+
     def extract_skills_from_text(self, text: str) -> List[str]:
         """Extract technical skills from resume text"""
         # Common programming languages and technologies
@@ -138,6 +164,17 @@ class ProfileAnalyzer:
             summary_parts.append(f"- Total Stars: {github.get('total_stars', 0)}")
             summary_parts.append(f"- Languages: {', '.join(list(github.get('languages', {}).keys())[:5])}")
         
+        if candidate_data.get('linkedin_url'):
+            summary_parts.append(f"\nLinkedIn URL: {candidate_data['linkedin_url']}")
+        
+        if candidate_data.get('portfolio_url'):
+            summary_parts.append(f"\nPersonal Portfolio URL: {candidate_data['portfolio_url']}")
+
+        if candidate_data.get('web_profile_analysis'):
+            web_data = candidate_data['web_profile_analysis']
+            if web_data.get('inferred_skills'):
+                summary_parts.append(f"- Skills found on web profile: {', '.join(web_data['inferred_skills'])}")
+
         if candidate_data.get('skills'):
             summary_parts.append(f"\nIdentified Skills: {', '.join(candidate_data['skills'])}")
         
@@ -145,3 +182,4 @@ class ProfileAnalyzer:
             summary_parts.append(f"\nAdditional Information:\n{candidate_data['additional_info']}")
         
         return "\n".join(summary_parts)
+
