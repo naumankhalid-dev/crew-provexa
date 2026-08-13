@@ -8,15 +8,30 @@ export default function ProfileEvidenceHub({ candidate, setCandidate, capabiliti
   const [successMsg, setSuccessMsg] = useState('');
 
   const [formState, setFormState] = useState({
-    name: candidate.name,
-    email: candidate.email,
-    target_role: candidate.target_role,
-    experience_years: candidate.experience_years,
-    github_url: candidate.github_url,
-    linkedin_url: candidate.linkedin_url,
-    portfolio_url: candidate.portfolio_url,
-    skills: candidate.skills.join(', ')
+    name: candidate?.name || '',
+    email: candidate?.email || '',
+    target_role: candidate?.target_role || '',
+    experience_years: candidate?.experience_years || 0,
+    github_url: candidate?.github_url || '',
+    linkedin_url: candidate?.linkedin_url || '',
+    portfolio_url: candidate?.portfolio_url || '',
+    skills: Array.isArray(candidate?.skills) ? candidate.skills.join(', ') : ''
   });
+
+  React.useEffect(() => {
+    if (candidate) {
+      setFormState({
+        name: candidate.name || '',
+        email: candidate.email || '',
+        target_role: candidate.target_role || '',
+        experience_years: candidate.experience_years || 0,
+        github_url: candidate.github_url || '',
+        linkedin_url: candidate.linkedin_url || '',
+        portfolio_url: candidate.portfolio_url || '',
+        skills: Array.isArray(candidate.skills) ? candidate.skills.join(', ') : ''
+      });
+    }
+  }, [candidate?.target_role, candidate?.name, candidate?.email]);
 
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {

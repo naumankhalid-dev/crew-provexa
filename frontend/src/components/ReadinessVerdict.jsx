@@ -23,13 +23,23 @@ export default function ReadinessVerdict({ candidate, selectedJob, interviewResu
         const allStrengths = [];
         const allWeaknesses = [];
         interviewResults.forEach(r => {
-          if (r.strengths) r.strengths.forEach(s => allStrengths.push(s));
-          if (r.weaknesses) r.weaknesses.forEach(w => allWeaknesses.push(w));
-          if (r.feedback) allStrengths.push(r.feedback);
+          if (r.strengths && Array.isArray(r.strengths)) {
+            r.strengths.forEach(s => { if (s && typeof s === 'string') allStrengths.push(s); });
+          }
+          if (r.weaknesses && Array.isArray(r.weaknesses)) {
+            r.weaknesses.forEach(w => { if (w && typeof w === 'string') allWeaknesses.push(w); });
+          }
+          if (r.improvement_areas && Array.isArray(r.improvement_areas)) {
+            r.improvement_areas.forEach(ia => { if (ia && typeof ia === 'string') allWeaknesses.push(ia); });
+          }
+          if (r.feedback && typeof r.feedback === 'string') allStrengths.push(r.feedback);
         });
 
         const computedVerdict = avgScore >= 80 ? 'APPLY' : avgScore >= 65 ? 'APPLY_WITH_CAUTION' : 'UPSKILL';
         const assessedLevel = avgScore >= 85 ? 'Senior' : avgScore >= 68 ? 'Mid-Level' : 'Junior';
+
+        const uniqueStrengths = Array.from(new Set(allStrengths)).filter(Boolean).slice(0, 5);
+        const uniqueWeaknesses = Array.from(new Set(allWeaknesses)).filter(Boolean).slice(0, 5);
 
         setAssessment({
           overall_score: avgScore,
@@ -41,14 +51,14 @@ export default function ReadinessVerdict({ candidate, selectedJob, interviewResu
           role_alignment_score: Math.round(avgScore * 0.96),
           verdict: computedVerdict,
           analysis: {
-            strengths: Array.from(new Set(allStrengths)).slice(0, 4).length > 0
-              ? Array.from(new Set(allStrengths)).slice(0, 4)
+            strengths: uniqueStrengths.length > 0
+              ? uniqueStrengths
               : [
                   `Strong depth demonstrated in ${jobTitle} architectural principles.`,
                   "Clear technical communication and structured problem decomposition."
                 ],
-            weaknesses: Array.from(new Set(allWeaknesses)).slice(0, 3).length > 0
-              ? Array.from(new Set(allWeaknesses)).slice(0, 3)
+            weaknesses: uniqueWeaknesses.length > 0
+              ? uniqueWeaknesses
               : [
                   "Could expand further on production edge-case failovers and memory limits."
                 ]

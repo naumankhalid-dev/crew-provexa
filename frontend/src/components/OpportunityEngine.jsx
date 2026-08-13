@@ -2,14 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { Target, Search, Check, AlertTriangle, XCircle, ArrowRight, Briefcase, Building, MapPin, DollarSign, Sparkles, ExternalLink } from 'lucide-react';
 import { fetchJobRecommendations } from '../services/api';
 
-export default function OpportunityEngine({ candidate, setSelectedJob, onNextTab }) {
-  const [jobDescription, setJobDescription] = useState(
-    `We are seeking a Senior Backend & AI Systems Engineer to build high-concurrency microservices, AI orchestrations in Python, and containerized deployments using Docker and Kubernetes. Requirements: 4+ years Python experience, FastAPI, PostgreSQL, Redis, multi-agent frameworks, and cloud deployment pipelines.`
-  );
-  const [targetTitle, setTargetTitle] = useState(candidate?.target_role || 'Senior Backend / AI Systems Engineer');
+export default function OpportunityEngine({ candidate, interviewResults, setSelectedJob, onNextTab }) {
+  const [jobDescription, setJobDescription] = useState('');
+  const [targetTitle, setTargetTitle] = useState(candidate?.target_role || '');
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [activeAnalysis, setActiveAnalysis] = useState(null);
+
+  // Extract the latest interview evaluation if available
+  const latestInterview = Array.isArray(interviewResults) && interviewResults.length > 0
+    ? interviewResults[interviewResults.length - 1]
+    : null;
 
   useEffect(() => {
     if (candidate?.target_role) {
@@ -18,17 +21,30 @@ export default function OpportunityEngine({ candidate, setSelectedJob, onNextTab
   }, [candidate?.target_role]);
 
   useEffect(() => {
-    loadRecommendations();
+    if (targetTitle) {
+      loadRecommendations();
+    }
   }, [targetTitle, candidate?.target_role]);
 
   const loadRecommendations = async () => {
     setLoading(true);
     try {
+      // Use real interview data if available, otherwise use candidate profile
+      const interviewScore = latestInterview?.overall_score || candidate?.overall_score || 80;
+      const assessedLevel = latestInterview?.assessed_level || 
+        (interviewScore >= 85 ? 'senior' : interviewScore >= 65 ? 'mid' : interviewScore >= 45 ? 'junior' : 'fresher');
+      const skillAssessments = latestInterview?.skill_assessments || [];
+      const interviewAnalysis = latestInterview?.analysis || null;
+
       const res = await fetchJobRecommendations({
         candidate_name: candidate?.name,
-        target_role: targetTitle || candidate?.target_role || 'Software Engineer',
-        overall_score: candidate?.overall_score || 85,
+        target_role: targetTitle || candidate?.target_role,
+        overall_score: interviewScore,
+        assessed_level: assessedLevel,
         skills: candidate?.skills || [],
+        skill_assessments: skillAssessments,
+        analysis: interviewAnalysis,
+        interview_summary: latestInterview?.interview_summary || '',
         limit: 5
       });
       if (res.jobs) {

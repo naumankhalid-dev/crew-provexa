@@ -122,9 +122,13 @@ const DEFAULT_JOBS = [
 ];
 
 export async function analyzeProfile(formData) {
+  const token = localStorage.getItem('provexa_token');
+  const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+
   try {
     const response = await fetch(`${API_BASE}/profile/analyze`, {
       method: 'POST',
+      headers,
       body: formData,
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -453,6 +457,23 @@ export async function fetchJobRecommendations(data) {
   const roleLower = roleName.toLowerCase();
   const isFrontend = roleLower.includes('frontend') || roleLower.includes('react') || roleLower.includes('ui') || roleLower.includes('web');
 
+  // Use real skill_assessments from interview if provided, otherwise build from skills list
+  const skillAssessments = (data?.skill_assessments && data.skill_assessments.length > 0)
+    ? data.skill_assessments
+    : skillsList.map(sk => ({
+        skill_name: typeof sk === 'string' ? sk : sk.name || 'Skill',
+        percentage: score,
+        strength_level: "advanced",
+        evidence: ["GitHub Profile / Evidence CV"]
+      }));
+
+  // Use real analysis from interview if provided
+  const analysis = data?.analysis || {
+    strengths: skillsList,
+    weaknesses: [],
+    improvement_areas: []
+  };
+
   try {
     const payload = {
       interview_result: {
@@ -461,22 +482,15 @@ export async function fetchJobRecommendations(data) {
         overall_score: score,
         assessed_level: level,
         role_match_percentage: score,
-        skill_assessments: skillsList.map(sk => ({
-          skill_name: typeof sk === 'string' ? sk : sk.name || 'Skill',
-          percentage: score,
-          strength_level: "advanced",
-          evidence: ["GitHub Profile / Evidence CV"]
-        })),
-        analysis: {
-          strengths: skillsList,
-          weaknesses: [],
-          improvement_areas: []
-        },
+        skill_assessments: skillAssessments,
+        analysis: analysis,
         course_recommendations: [],
-        interview_summary: `Assessment score ${score}% for ${roleName}`
+        interview_summary: data?.interview_summary || `Assessment score ${score}% for ${roleName}`
       },
       limit: data?.limit || 5
     };
+
+    console.log('[fetchJobRecommendations] Sending payload:', JSON.stringify({ target_role: roleName, assessed_level: level, score }));
 
     const response = await fetch(`${API_BASE}/jobs/recommend`, {
       method: 'POST',

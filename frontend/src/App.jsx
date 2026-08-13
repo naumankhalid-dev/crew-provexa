@@ -144,6 +144,7 @@ export default function App() {
         {activeTab === 'opportunities' && (
           <OpportunityEngine 
             candidate={candidate}
+            interviewResults={interviewResults}
             setSelectedJob={setSelectedJob}
             onNextTab={() => setActiveTab('interview')}
           />

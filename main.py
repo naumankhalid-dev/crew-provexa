@@ -148,6 +148,10 @@ class Verify2FARequest(BaseModel):
 class ResendOTPRequest(BaseModel):
     email: EmailStr
 
+class JobRecommendRequest(BaseModel):
+    interview_result: dict
+    location: Optional[str] = None
+    limit: int = 5
 
 
 def safe_parse_list(value: Optional[str]) -> list:
@@ -550,16 +554,16 @@ async def evaluate_interview(
 
 
 @app.post("/api/v1/jobs/recommend")
-async def recommend_jobs(
-    interview_result: dict,
-    location: Optional[str] = None,
-    limit: int = 5
-):
+async def recommend_jobs(request: JobRecommendRequest):
     """
     Recommend jobs based on interview assessment.
     Calls external job API or generates mock recommendations.
     """
     try:
+        interview_result = request.interview_result
+        location = request.location
+        limit = request.limit
+
         # Convert dict to InterviewResult
         from models import InterviewResult, SkillAssessment, StrengthWeaknessAnalysis, CourseRecommendation
         
@@ -581,6 +585,8 @@ async def recommend_jobs(
         computed_level = interview_result.get("assessed_level")
         if not computed_level:
             computed_level = "senior" if score_val >= 85 else "mid" if score_val >= 65 else "junior" if score_val >= 45 else "fresher"
+
+        print(f"[JobRecommend] target_role={interview_result.get('target_role')!r}, score={score_val}, level={computed_level}")
 
         result = InterviewResult(
             candidate_name=interview_result.get("candidate_name") or "Candidate",

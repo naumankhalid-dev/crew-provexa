@@ -69,13 +69,21 @@ export default function InterviewArena({ candidate, selectedJob, onCompleteInter
         ? `Detailed technical response for ${currentQ.category || 'Competency'}. Demonstrated strong depth in system trade-offs.`
         : `Concise response provided for ${jobTitle}.`;
 
+      // Extract strengths/weaknesses from backend response
+      // Backend returns: { result: { analysis: { strengths, weaknesses, improvement_areas } } }
+      // Fallback returns: { strengths, weaknesses } at top level
+      const backendStrengths = evalRes.result?.analysis?.strengths || evalRes.strengths || [];
+      const backendWeaknesses = evalRes.result?.analysis?.weaknesses || evalRes.weaknesses || [];
+      const backendImprovements = evalRes.result?.analysis?.improvement_areas || [];
+
       const newEval = {
         question: currentQ.question,
         answer: currentAnswer,
         score: actualScore,
         feedback: (evalRes.feedback && !evalRes.feedback.includes('backend system')) ? evalRes.feedback : dynamicFeedback,
-        strengths: evalRes.strengths?.length > 0 ? evalRes.strengths : ["Structured logical approach", "Clear competency awareness"],
-        weaknesses: evalRes.weaknesses?.length > 0 ? evalRes.weaknesses : ["Could expand on production memory limits"]
+        strengths: backendStrengths.length > 0 ? backendStrengths : ["Structured logical approach", "Clear competency awareness"],
+        weaknesses: backendWeaknesses.length > 0 ? backendWeaknesses : ["Could expand on production memory limits"],
+        improvement_areas: backendImprovements
       };
 
       const updatedResults = [...evalResults, newEval];
